@@ -851,6 +851,7 @@ esp_err_t pwm_audio_deinit(void)
 uint32_t IRAM_ATTR pwm_audio_rbstats(void) {
 
     pwm_audio_data_t *handle = g_pwm_audio_handle;
+    if (handle == NULL || handle->ringbuf == NULL) return 0;    // (ESP32-QL: not started yet)
 
     return rb_get_count(handle->ringbuf);
 

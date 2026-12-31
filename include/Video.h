@@ -70,6 +70,7 @@ public:
     static void Render(bool full);
     // The stats line at the bottom (Config::ShowStats)
     static void DrawStats(const char *line);
+    static void BootStep(const char *fmt, ...);   // a line of the start-up's log on the screen (and the serial port)
 
     static VGA6Bit vga;
     static uint16_t osd_colors[NUM_OSD_COLORS];

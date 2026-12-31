@@ -78,7 +78,7 @@ struct AudioJob { uint8_t *buf; int n; };
 
 void QLemu::audioTask(void *unused) {
 
-    pwm_audio_config_t pac;
+    pwm_audio_config_t pac = {};
     pac.duty_resolution    = LEDC_TIMER_8_BIT;
     pac.gpio_num_left      = SPEAKER_PIN;
     pac.ledc_channel_left  = LEDC_CHANNEL_0;
@@ -184,18 +184,33 @@ void QLemu::setup() {
     // The video first (its framebuffer wants 128 KB of internal RAM)
     VIDEO::Init();
     showMemInfo("VGA");
+    VIDEO::BootStep("ESP32-QL %s  ESP32 rev %u, PSRAM %u KB, internal %u KB free", EMU_VERSION, (unsigned)Config::esp32rev, (unsigned)Config::psram_size,
+                    (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >> 10));
+    VIDEO::BootStep("QL RAM: %s", ram_blocks[0] && ram_blocks[1] && ram_blocks[2] && ram_blocks[3] ? (xram ? "128K + 768K" : "128K") : "NOT ALLOCATED");
 
+    VIDEO::BootStep("SD card...");
     FileUtils::initFileSystem();
     showMemInfo("SD card");
+    VIDEO::BootStep("SD card: %s", FileUtils::SDReady ? "mounted" : "none");
 
+    VIDEO::BootStep("PS/2...");
     ps2_start();
-    if (Config::slog_on) printf("PS/2 keyboard: %s\n", ps2kbd ? (ps2_port_used == 1 ? "port 1" : "port 2") : "none");
+    VIDEO::BootStep("PS/2 keyboard: %s", ps2kbd ? (ps2_port_used == 1 ? "port 1 (keyboard connector)" : "port 2 (mouse connector)") : "none");
 
+    VIDEO::BootStep("Audio...");
     audioQueue = xQueueCreate(2, sizeof(AudioJob));
     xTaskCreatePinnedToCore(&QLemu::audioTask, "audioTask", 3072, NULL, configMAX_PRIORITIES - 1, NULL, 1);
 
+    VIDEO::BootStep("ROMs...");
     reloadROMs();
+    VIDEO::BootStep("ROMs: %s", romsOK ? QLroms::name.c_str() : QLroms::error().c_str());
+#ifdef QL_DIAG
+    Config::ShowStats = true;
+    VIDEO::BootStep("Starting the QL (diagnostic build: stats on, 5 s pause)");
+    vTaskDelay(5000 / portTICK_PERIOD_MS);
+#endif
     reset();
+    VIDEO::BootStep("QL started");
 
     if (Config::StartMsg) {
         OSD::AboutDlg();
@@ -454,6 +469,9 @@ void QLemu::loop() {
             AudioJob job = {a, m};
             xQueueSend(audioQueue, &job, 0);
             VIDEO::Render(false);
+#ifdef QL_DIAG
+            if (frames < 3 || frames % 250 == 0) printf("frame %u\n", (unsigned)frames);
+#endif
             frames++;
             stat_frames++;
         }

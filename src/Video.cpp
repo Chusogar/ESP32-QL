@@ -22,6 +22,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include <string.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include "esp_heap_caps.h"
 #include "esp_attr.h"
 #include "Video.h"
@@ -123,6 +125,26 @@ IRAM_ATTR void VIDEO::Render(bool full) {
         }
     }
     framecnt++;
+
+}
+
+// The start-up's steps, one line each from the top-left corner, white on
+// blue: what was reached when the screen stays still (a hang, or a panic
+// with the QL_DIAG build, which halts instead of restarting)
+static int boot_row = 0;
+void VIDEO::BootStep(const char *fmt, ...) {
+
+    char line[80];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof line, fmt, ap);
+    va_end(ap);
+    printf("boot: %s\n", line);
+    if (boot_row >= OSD::scrH / OSD_FONT_H) return;
+    vga.setTextColor(zxColor(7, 1), zxColor(1, 0));
+    vga.setCursor(2, boot_row * OSD_FONT_H);
+    vga.print(line);
+    boot_row++;
 
 }
 

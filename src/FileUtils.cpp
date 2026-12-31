@@ -56,6 +56,7 @@ To Contact the dev team you can write to zxespectrum@gmail.com
 #include <sys/stat.h>
 #include "esp_vfs_fat.h"
 #include "sdmmc_cmd.h"
+#include "driver/gpio.h"
 
 using namespace std;
 
@@ -134,7 +135,7 @@ bool FileUtils::mountSDCard(int PIN_MISO, int PIN_MOSI, int PIN_CLK, int PIN_CS)
         .max_transfer_sz = 2048 /*4000*/,
     };
 
-    ret = spi_bus_initialize(SPI2_HOST, &bus_cfg, SPI_DMA_CH1);
+    ret = spi_bus_initialize(SPI2_HOST, &bus_cfg, SPI_DMA_CH_AUTO);   // (ESP32-QL: as cMESYS)
     if (ret != ESP_OK) {
         printf("SD Card init: Failed to initialize bus.\n");
         vTaskDelay(20 / portTICK_PERIOD_MS);
@@ -142,6 +143,11 @@ bool FileUtils::mountSDCard(int PIN_MISO, int PIN_MOSI, int PIN_CLK, int PIN_CS)
     }
 
     vTaskDelay(20 / portTICK_PERIOD_MS);
+
+    // the card's lines idle high (ESP32-QL: as cMESYS)
+    gpio_set_pull_mode((gpio_num_t)PIN_MISO, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode((gpio_num_t)PIN_MOSI, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode((gpio_num_t)PIN_CS, GPIO_PULLUP_ONLY);
 
     sdspi_device_config_t slot_config =  {
     .host_id   = SDSPI_DEFAULT_HOST,
@@ -166,8 +172,9 @@ bool FileUtils::mountSDCard(int PIN_MISO, int PIN_MOSI, int PIN_CLK, int PIN_CS)
     }
 
     // This seems to fix problems when video framebuffer is too big (400x300 i.e.)
+    // (ESP-IDF 5: the card's device handle is in card->host.slot)
     host.max_freq_khz = SDCARD_HOST_MAXFREQ;
-    host.set_card_clk(host.slot, SDCARD_HOST_MAXFREQ);
+    host.set_card_clk(FileUtils::card->host.slot, SDCARD_HOST_MAXFREQ);
 
     printf("SD Host max freq: %d\n",host.max_freq_khz);
 
