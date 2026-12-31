@@ -141,6 +141,12 @@ static uint8_t *file_read(const string &path, uint32_t want, uint32_t *got = NUL
 
 static const char *const dirs[] = {"/ql/", "/roms/ql/", "/roms/", "/", NULL};
 
+#ifdef QL_BUILTIN_ROMS
+// the ROMs built into the firmware (idf.py -DQL_ROMS_DIR=...)
+extern "C" const char ql_builtin_name[];
+extern "C" const unsigned char ql_builtin_sys[0xc000], ql_builtin_ipc[0x800];
+#endif
+
 bool QLroms::load(const string &romFile) {
 
     uint8_t *sys = NULL, *ipc = NULL;
@@ -155,6 +161,17 @@ bool QLroms::load(const string &romFile) {
         else err = "can't read " + romFile;
     }
 
+#ifdef QL_BUILTIN_ROMS
+    // Auto: the built-in ROMs first (no SD card needed); the IPC's always
+    if (!sys && !(romFile != "Auto" && romFile != "" && romFile != NO_FILE)) {
+        sys = (uint8_t *)malloc(K48);
+        if (sys) { memcpy(sys, ql_builtin_sys, K48); name = ql_builtin_name; }
+    }
+    if (!ipc) {
+        ipc = (uint8_t *)malloc(K2);
+        if (ipc) memcpy(ipc, ql_builtin_ipc, K2);
+    }
+#endif
     for (int d = 0; dirs[d] && (!sys || !ipc); d++) {
         const string dir = mp + dirs[d];
         // MAME's ql.zip

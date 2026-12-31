@@ -88,6 +88,20 @@ idf.py build
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
+Options:
+
+- `idf.py -DQL_ROMS_DIR=<dir> build`: the ROMs in `<dir>` (MAME's `ql.zip`,
+  its files, or `js.rom` + `ipc.rom`) built into the firmware, so the QL
+  starts without an SD card. In *Auto*, the built-in ROMs come first. The
+  generated file stays in the build directory: never commit it, the ROMs
+  are copyrighted.
+- `idf.py -DQL_DIAG=1 build`: the diagnostic build (a 5 s pause before the
+  QL starts, the speed shown on screen, a frame log on the serial port).
+
+The start-up's steps are written on the screen as they happen (SD card,
+PS/2 keyboard, ROMs...): when the screen stays still, the last line says
+how far it got.
+
 The VGA mode is 1024x768 at 60 Hz, each QL pixel two dots wide and three
 lines high (or two lines and a black one with scanlines on).
 

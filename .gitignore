@@ -1,5 +1,4 @@
-build/
-build_diag/
+build*/
 sdkconfig
 sdkconfig.old
 dist/
