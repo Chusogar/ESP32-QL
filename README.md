@@ -2,7 +2,10 @@
 
 A Sinclair QL emulator for the ESP32, built for the **Lilygo TTGO VGA32**
 board (ESP32 with PSRAM, VGA output, two PS/2 connectors, a micro-SD slot and
-an audio jack).
+an audio jack). It also runs on the PC (Windows, Linux) and on the
+**Waveshare RP2350-PiZero** (HDMI/DVI, USB keyboard), from the same sources.
+
+![Panama Joe, booted from mdv1_](docs/screenshots/ql.png)
 
 It is the QL driver of [cMESYS](https://github.com/Chusogar/cMESYS), rebuilt
 on the architecture, components and GUI of
@@ -10,6 +13,24 @@ on the architecture, components and GUI of
 task, FabGL's ULP PS/2 driver, bitluni's VGA library, its OSD menus and file
 browser, its NVS configuration and its three languages (English, Spanish,
 Portuguese).
+
+## Screenshots
+
+The OSD is the same on the three machines (these are the PC port's, whose
+window shows the VGA's framebuffer as it is).
+
+| | |
+| --- | --- |
+| ![The main menu (F12)](docs/screenshots/main.png) | ![Microdrives: mdv1_'s menu](docs/screenshots/microdrives.png) |
+| The main menu (F12) | Microdrives: insert, boot or eject |
+| ![Machine, RAM](docs/screenshots/ram.png) | ![Options, Volume](docs/screenshots/options.png) |
+| Machine, RAM | Options, Volume |
+| ![The file browser (F6)](docs/screenshots/filedialog.png) | ![Help](docs/screenshots/help.png) |
+| The file browser (F6), with a file's details | Help: the keys |
+| ![Disks, in Spanish](docs/screenshots/es_disks.png) | ![Machine, Start-up, in Spanish](docs/screenshots/es_machine.png) |
+| Disks (Spanish) | Machine, Start-up (Spanish) |
+| ![About](docs/screenshots/about.png) | ![Panama Joe](docs/screenshots/ql.png) |
+| About | A cartridge booted (F1, auto-boot) |
 
 ## What is emulated
 
@@ -137,6 +158,39 @@ For tests: `--key <seconds> <key>` presses a key (SDL's names: `F12`,
 `Return`, `A`, `Shift+-`...) and `--screenshot <file.bmp> <seconds>` saves
 the picture and ends the program.
 
+## The RP2350 port (Waveshare RP2350-PiZero)
+
+`platform/rp2350` builds the same emulator for the
+[Waveshare RP2350-PiZero](https://www.waveshare.com/wiki/RP2350-PiZero)
+(RP2350B, 520 KB of SRAM, 16 MB of flash, no PSRAM) on the pico-sdk:
+
+| | |
+| --- | --- |
+| Picture | the mini HDMI (DVI) port: 640x480 at 57 Hz, the QL's 512x256 centred and stretched to 480 lines. PicoDVI's libdvi on PIO (the port is on GPIO 32-39, out of the HSTX's reach), its TMDS encoded on core 1 with balanced symbols (one table lookup a pixel) |
+| Keyboard | a USB keyboard on the PIO-USB port (TinyUSB's host, Pico-PIO-USB, GPIO 28/29), through a USB-C OTG adapter; the board powered from its other USB-C port |
+| SD card | the microSD slot (SPI1: SCK 30, MOSI 31, MISO 40, CS 43), FatFs, the same folders as the ESP32's; the settings in `/ql/esp32-ql.ini` |
+| Sound | PWM on GPIO 20 (the 40-pin header): an RC filter (1 kΩ, 10 nF) and an amplifier |
+| RAM | 128 KB (no PSRAM: no expansion) |
+| Microdrives | read from the card a sector at a time (no room for a 171 KB image) |
+
+clk_sys is 240 MHz: the DVI's bit clock, and what PIO-USB needs. Core 0 runs
+the emulator (on its own 32 KB stack) and the USB, core 1 only the picture,
+from RAM.
+
+Building (pico-sdk 2.1 or later, Pico-PIO-USB 0.6.1):
+
+```
+cmake -S platform/rp2350 -B build-rp2350 -DPICO_SDK_PATH=<pico-sdk> \
+      -DPICO_PIO_USB_PATH=<Pico-PIO-USB> [-DQL_ROMS_DIR=<dir>]
+cmake --build build-rp2350
+```
+
+To flash `esp32-ql.uf2`: hold BOOT, connect the board's native USB-C port
+and copy the file to the `RP2350` drive.
+
+Not yet tested on the board: the emulator's speed there (Musashi's tables
+are in flash, behind a 16 KB cache) is still to be measured.
+
 ## Credits
 
 - **ESPectrum**: Víctor Iborra [Eremus] and David Crespo [dcrespo3d], GPL v3 —
@@ -147,6 +201,11 @@ the picture and ends the program.
 - **pwm_audio**: Espressif Systems, Apache 2.0 — the audio output
 - **miniz**: Rich Geldreich, MIT — the ROM zip's inflater
 - **SDL2**: Sam Lantinga, zlib — the PC port's window, sound and keyboard
+- **PicoDVI** (libdvi): Luke Wren, BSD 3-Clause — the RP2350 port's DVI
+  (`platform/rp2350/libdvi`, modified)
+- **Pico-PIO-USB**: sekigon-gonnoc, MIT, and **TinyUSB**: Ha Thach, MIT —
+  the RP2350 port's USB keyboard
+- **FatFs**: ChaN (its own BSD-style license) — the RP2350 port's SD card
 - **Musashi**: Karl Stenerud — the 68000 core
 - **cMESYS**: the QL's hardware emulation (IPC, ZX8301, ZX8302,
   microdrives, WIN / FLP)
@@ -157,5 +216,6 @@ modified.
 ## License
 
 GNU General Public License v3 or later (see `LICENSE`). The VGA library
-(`src/ESP32Lib`) is CC BY-SA 4.0 and pwm_audio is Apache 2.0, as their
-headers say.
+(`src/ESP32Lib`) is CC BY-SA 4.0, pwm_audio is Apache 2.0, libdvi
+(`platform/rp2350/libdvi`) is BSD 3-Clause and FatFs (`platform/rp2350/fatfs`)
+has its own BSD-style license, as their files say.

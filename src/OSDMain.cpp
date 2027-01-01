@@ -196,7 +196,9 @@ void OSD::drawOSD(bool bottom_info) {
     osdAt(osdMaxRows() - 1, 0);
     if (bottom_info) {
         string bottom_line;
-#ifdef QL_PC
+#if defined(QL_RP2350)
+        bottom_line = " RP2350-PiZero: DVI 640x480 (QL 512x256)  ESP32-QL ";
+#elif defined(QL_PC)
         bottom_line = " PC port: window 1024x768 (QL 512x256)  ESP32-QL ";
 #else
         bottom_line = " Video: VGA 1024x768 60 Hz (QL 512x256)  ESP32-QL ";
@@ -1601,8 +1603,11 @@ void OSD::do_OSD(fabgl::VirtualKey KeytoESP, bool CTRL, bool SHIFT) {
 
 void OSD::helpDlg() {
 
-    drawWindow(OSD_W, OSD_H, OSD_HELP_TITLE[Config::lang], "", true);
+    // (the OSD's window, as About's: blue, its title bar; the help's title under it)
+    drawOSD(false);
     osdAt(2, 0);
+    VIDEO::vga.setTextColor(zxColor(7, 1), zxColor(1, 0));
+    VIDEO::vga.print((string(" ") + OSD_HELP_TITLE[Config::lang] + "\n\n").c_str());
     VIDEO::vga.setTextColor(zxColor(7, 1), zxColor(1, 0));
     VIDEO::vga.print(OSD_HELP[Config::lang]);
     fabgl::VirtualKeyItem k;
@@ -1622,7 +1627,9 @@ void OSD::AboutDlg() {
     VIDEO::vga.setTextColor(zxColor(7, 1), zxColor(1, 0));
     VIDEO::vga.print(
         " ESP32-QL " EMU_VERSION "\n"
-#ifdef QL_PC
+#if defined(QL_RP2350)
+        " A Sinclair QL emulator: the ESP32's, on the RP2350-PiZero\n\n"
+#elif defined(QL_PC)
         " A Sinclair QL emulator: the ESP32's, on the PC (SDL2)\n\n"
 #else
         " A Sinclair QL emulator for the ESP32 (TTGO VGA32)\n\n"
@@ -1638,7 +1645,10 @@ void OSD::AboutDlg() {
         " Musashi 68000 core (c) Karl Stenerud\n"
         " pwm_audio (c) Espressif, Apache 2.0\n"
         " miniz (c) Rich Geldreich, MIT\n"
-#ifdef QL_PC
+#if defined(QL_RP2350)
+        " PicoDVI (c) Luke Wren, BSD; Pico-PIO-USB (c) sekigon, MIT\n"
+        " TinyUSB (c) Ha Thach, MIT; FatFs (c) ChaN\n"
+#elif defined(QL_PC)
         " SDL2 (c) Sam Lantinga, zlib\n"
 #endif
         "\n"
