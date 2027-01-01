@@ -1,0 +1,9 @@
+build*/
+sdkconfig
+sdkconfig.old
+dist/
+*.rom
+*.zip
+*.mdv
+*.win
+*.img
