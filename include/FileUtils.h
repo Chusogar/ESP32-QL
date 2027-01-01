@@ -117,7 +117,9 @@ private:
 
 };
 
-#define MOUNT_POINT_SD "/sd"
+#ifndef MOUNT_POINT_SD
+#define MOUNT_POINT_SD "/sd"     // (the PC port: the folder "sd", pc_compat.h)
+#endif
 #define DISK_SCR_DIR "/ql/shots"
 // #define DISK_PSNA_DIR "/.p"
 // #define DISK_PSNA_FILE " #"
