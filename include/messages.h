@@ -155,6 +155,8 @@ static const char *OSD_ROMS_MISSING[NLANGS] = {
     "Coloque o ql.zip do MAME, ou js.rom\ne ipc.rom, em /ql do cart\x84o SD,\nou escolha uma ROM: F12, M\xA0quina."
 };
 
+static const char *OSD_ANYKEY[NLANGS] = { "Any key: back", "Cualquier tecla: volver", "Qualquer tecla: voltar" };
+
 // The help (F12, Help)
 static const char *OSD_HELP_TITLE[NLANGS] = { "Keys", "Teclas", "Teclas" };
 static const char *OSD_HELP[NLANGS] = {
