@@ -166,7 +166,7 @@ the picture and ends the program.
 
 | | |
 | --- | --- |
-| Picture | the mini HDMI (DVI) port: 640x480 at 57 Hz, the QL's 512x256 centred and stretched to 480 lines. PicoDVI's libdvi on PIO (the port is on GPIO 32-39, out of the HSTX's reach), its TMDS encoded on core 1 with balanced symbols (one table lookup a pixel) |
+| Picture | the mini HDMI (DVI) port: 640x480 at 57 Hz, the QL's 512x256 centred and stretched to 480 lines. PicoDVI's libdvi on PIO (the port is on GPIO 32-39, out of the HSTX's reach), its TMDS encoded on core 1 by the RP2350's own encoder (in the SIO; each 2-bit channel at most 0xc0, 75 % brightness) |
 | Keyboard | a USB keyboard on the PIO-USB port (TinyUSB's host, Pico-PIO-USB, GPIO 28/29), through a USB-C OTG adapter; the board powered from its other USB-C port |
 | SD card | the microSD slot (SPI1: SCK 30, MOSI 31, MISO 40, CS 43), FatFs, the same folders as the ESP32's; the settings in `/ql/esp32-ql.ini` |
 | Sound | PWM on GPIO 20 (the 40-pin header): an RC filter (1 kΩ, 10 nF) and an amplifier |
