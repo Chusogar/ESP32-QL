@@ -1,5 +1,6 @@
 /*
-ESP32-QL, the PC port: the PC's keyboard as FabGL's virtual keys (the US
+ESP32-QL, the PC port (and the RP2350's USB keyboard): the PC's keyboard as
+FabGL's virtual keys (the US
 layout's, by the key's place: the emulator maps them to the QL's keys at the
 same places, whatever the PC's layout).
 
@@ -9,20 +10,31 @@ Foundation, either version 3 of the License, or (at your option) any later
 version.
 */
 #include "fabgl.h"
-#include <SDL.h>
 
-#include <chrono>
-#include <condition_variable>
 #include <deque>
-#include <mutex>
 #include <set>
 #include <string.h>
 
+#ifdef QL_RP2350
+// the RP2350 port: the USB keyboard's HID usages, which SDL's scancodes are
+// (rp_usb.cpp); one core, no locks: a wait polls the USB
+#include "rp_scancodes.h"
+#include "pico/time.h"
+struct ql_nolock { template <typename T> ql_nolock(T &) {} };
+typedef ql_nolock lock_guard_t;
+static int m;
+#else
+#include <SDL.h>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+static std::mutex m;
+static std::condition_variable cv;
+typedef std::lock_guard<std::mutex> lock_guard_t;
+#endif
+
 using namespace fabgl;
 using namespace std;
-
-static mutex m;
-static condition_variable cv;
 static deque<VirtualKeyItem> queue_;
 static set<int> down_;
 static Keyboard the_keyboard;
@@ -128,24 +140,38 @@ void pc_keyboard_event(int sc, bool down, bool shift, bool ctrl, bool alt, bool 
     if (k.vk == VK_NUMLOCK && down) num_lock = !num_lock;
     if (ctrl && k.ASCII >= 'a' && k.ASCII <= 'z') k.ASCII -= 'a' - 1;
 
-    lock_guard<mutex> l(m);
+    lock_guard_t l(m);
     if (down) down_.insert(k.vk); else down_.erase(k.vk);
     if (queue_.size() < 64) queue_.push_back(k);
+#ifndef QL_RP2350
     cv.notify_all();
+#endif
 }
 
 bool Keyboard::virtualKeyAvailable()
 {
-    lock_guard<mutex> l(m);
+#ifdef QL_RP2350
+    rp_usb_poll();
+#endif
+    lock_guard_t l(m);
     return !queue_.empty();
 }
 
 bool Keyboard::getNextVirtualKey(VirtualKeyItem *item, int timeOutMS)
 {
+#ifdef QL_RP2350
+    const uint64_t until = time_us_64() + (uint64_t)(timeOutMS < 0 ? 0 : timeOutMS) * 1000;
+    rp_usb_poll();
+    while (queue_.empty()) {
+        if (timeOutMS >= 0 && time_us_64() >= until) return false;
+        rp_usb_poll();
+    }
+#else
     unique_lock<mutex> l(m);
     auto ready = [] { return !queue_.empty(); };
     if (timeOutMS < 0) cv.wait(l, ready);
     else if (!cv.wait_for(l, chrono::milliseconds(timeOutMS), ready)) return false;
+#endif
     *item = queue_.front();
     queue_.pop_front();
     return true;
@@ -170,20 +196,22 @@ void Keyboard::injectVirtualKey(VirtualKey vk, bool keyDown, bool insert)
 
 void Keyboard::injectVirtualKey(VirtualKeyItem const &item, bool insert)
 {
-    lock_guard<mutex> l(m);
+    lock_guard_t l(m);
     if (item.down) down_.insert(item.vk); else down_.erase(item.vk);
     if (insert) queue_.push_front(item); else queue_.push_back(item);
+#ifndef QL_RP2350
     cv.notify_all();
+#endif
 }
 
 bool Keyboard::isVKDown(VirtualKey vk)
 {
-    lock_guard<mutex> l(m);
+    lock_guard_t l(m);
     return down_.count(vk) != 0;
 }
 
 void Keyboard::emptyVirtualKeyQueue()
 {
-    lock_guard<mutex> l(m);
+    lock_guard_t l(m);
     queue_.clear();
 }

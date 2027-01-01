@@ -65,6 +65,10 @@ float QLemu::fps = 0, QLemu::cpu_pct = 0;
 static uint8_t *ram_blocks[QL_RAM_BLOCKS];
 static uint8_t *xram;                       // the expansion (PSRAM): up to 768 KB
 static uint8_t *mdv_buf[2];                 // the microdrives' images (QLAY .mdv, PSRAM)
+#ifdef QL_MDV_ON_DEMAND
+static FILE *mdv_file[2];                   // (or their files, read a sector at a time)
+static int mdv_read_sector(void *user, unsigned sector, uint8_t dest[QL_MDV_SECTOR_BYTES]);
+#endif
 static string mdv_name[2] = {"", ""};
 static FILE *disk_file;                     // the WIN / FLP image, read as used
 static string disk_name = "";
@@ -192,6 +196,7 @@ void QLemu::setup() {
         if (!ram_blocks[i]) ram_blocks[i] = (uint8_t *)heap_caps_calloc(1, 0x8000, MALLOC_CAP_8BIT);
     }
     xram = (uint8_t *)heap_caps_calloc(1, QL_XRAM_896K, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!xram) Config::ram = QL_RAM_128K;       // (no PSRAM: 128 KB, whatever was saved)
 
     // The video first (its framebuffer wants 128 KB of internal RAM)
     VIDEO::Init();
@@ -210,8 +215,18 @@ void QLemu::setup() {
     VIDEO::BootStep("PS/2 keyboard: %s", ps2kbd ? (ps2_port_used == 1 ? "port 1 (keyboard connector)" : "port 2 (mouse connector)") : "none");
 
     VIDEO::BootStep("Audio...");
+#ifdef QL_NO_TASKS
+    // (no tasks: the frame loop writes the samples itself)
+    pwm_audio_config_t pac = {};
+    pac.ringbuf_len = 3072;
+    pwm_audio_init(&pac);
+    pwm_audio_set_param(QL_AUDIO_RATE, LEDC_TIMER_8_BIT, 1);
+    pwm_audio_start();
+    pwm_audio_set_volume((int8_t)aud_volume - ESP_VOLUME_MAX);
+#else
     audioQueue = xQueueCreate(2, sizeof(AudioJob));
     xTaskCreatePinnedToCore(&QLemu::audioTask, "audioTask", 3072, NULL, configMAX_PRIORITIES - 1, NULL, 1);
+#endif
 
     VIDEO::BootStep("ROMs...");
     reloadROMs();
@@ -244,10 +259,18 @@ void QLemu::reset() {
     ql_reset();
 
     // the media of the last session
+#ifdef QL_MDV_ON_DEMAND
+    for (int d = 0; d < 2; d++) {
+        const string &cfg = d ? Config::mdv2 : Config::mdv1;
+        if (mdv_file[d]) ql_cart_insert_reader(d, mdv_read_sector, mdv_file[d]);
+        else if (cfg != NO_FILE) insertMDV(d, cfg, false);
+    }
+#else
     if (Config::mdv1 != NO_FILE && !mdv_buf[0]) insertMDV(0, Config::mdv1, false);
     else if (mdv_buf[0]) ql_cart_insert(0, mdv_buf[0]);
     if (Config::mdv2 != NO_FILE && !mdv_buf[1]) insertMDV(1, Config::mdv2, false);
     else if (mdv_buf[1]) ql_cart_insert(1, mdv_buf[1]);
+#endif
     if (!disk_file) {
         if (Config::win != NO_FILE) mountDisk(Config::win);
         else if (Config::flp != NO_FILE) mountDisk(Config::flp);
@@ -266,6 +289,32 @@ void QLemu::reset() {
 // ---------------------------------------------------------------------------
 static string base_name(const string &p) { size_t s = p.find_last_of('/'); return s == string::npos ? p : p.substr(s + 1); }
 
+#ifdef QL_MDV_ON_DEMAND
+// The cartridge read from its file a sector at a time (no room for its
+// 171 KB image): what the QL writes stays in memory, as with an image
+static int mdv_read_sector(void *user, unsigned sector, uint8_t dest[QL_MDV_SECTOR_BYTES])
+{
+    FILE *f = (FILE *)user;
+    if (!f || fseek(f, (long)sector * QL_MDV_SECTOR_BYTES, SEEK_SET) != 0) return -1;
+    return fread(dest, 1, QL_MDV_SECTOR_BYTES, f) == QL_MDV_SECTOR_BYTES ? 0 : -1;
+}
+
+bool QLemu::insertMDV(int drive, const string &path, bool boot) {
+
+    if (drive < 0 || drive > 1) return false;
+    FILE *f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    if (fseek(f, 0, SEEK_END) != 0 || ftell(f) < QL_MDV_IMAGE_BYTES) { fclose(f); return false; }
+    ql_cart_insert(drive, NULL);
+    if (mdv_file[drive]) fclose(mdv_file[drive]);
+    mdv_file[drive] = f;
+    mdv_name[drive] = base_name(path);
+    if (drive == 0 && boot) ql_mount_reader(mdv_read_sector, f);
+    else ql_cart_insert_reader(drive, mdv_read_sector, f);
+    return true;
+
+}
+#else
 bool QLemu::insertMDV(int drive, const string &path, bool boot) {
 
     if (drive < 0 || drive > 1) return false;
@@ -282,11 +331,16 @@ bool QLemu::insertMDV(int drive, const string &path, bool boot) {
     return true;
 
 }
+#endif
 
 void QLemu::ejectMDV(int drive) {
 
     if (drive < 0 || drive > 1) return;
     ql_cart_insert(drive, NULL);
+#ifdef QL_MDV_ON_DEMAND
+    if (mdv_file[drive]) fclose(mdv_file[drive]);
+    mdv_file[drive] = NULL;
+#endif
     mdv_name[drive] = "";
     (drive ? Config::mdv2 : Config::mdv1) = NO_FILE;
     Config::save(drive ? "mdv2" : "mdv1");
@@ -478,8 +532,13 @@ void QLemu::loop() {
                 int v = 128 + audio[i] / 32;
                 a[i] = v < 0 ? 0 : v > 255 ? 255 : v;
             }
+#ifdef QL_NO_TASKS
+            size_t written;
+            pwm_audio_write(a, m, &written, 0);
+#else
             AudioJob job = {a, m};
             xQueueSend(audioQueue, &job, 0);
+#endif
             VIDEO::Render(false);
 #ifdef QL_DIAG
             if (frames < 3 || frames % 250 == 0) printf("frame %u\n", (unsigned)frames);

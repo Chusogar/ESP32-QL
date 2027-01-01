@@ -113,7 +113,13 @@ void FileUtils::initFileSystem() {
 
 }
 
-#ifdef QL_PC
+#ifdef QL_RP2350
+// the RP2350 port: the card through FatFs (rp_fs.c), under "/sd" as here
+extern "C" bool rp_fs_mount(void);
+extern "C" void rp_fs_unmount(void);
+bool FileUtils::mountSDCard(int PIN_MISO, int PIN_MOSI, int PIN_CLK, int PIN_CS) { return rp_fs_mount(); }
+void FileUtils::unmountSDCard() { rp_fs_unmount(); SDReady = false; }
+#elif defined(QL_PC)
 // the PC port: the SD card is the folder "sd" by the program
 bool FileUtils::mountSDCard(int PIN_MISO, int PIN_MOSI, int PIN_CLK, int PIN_CS) {
     mkdir(MOUNT_POINT_SD, 0775);

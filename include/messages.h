@@ -62,9 +62,9 @@ static const char *MENU_MDV_ACT2[NLANGS] = {
     "mdv2_\nInserir\nEjetar\n"
 };
 static const char *MENU_DISK[NLANGS] = {
-    "Disks (WIN / FLP)\nLoad an image (QXL.WIN, .img)\nEject\n",
-    "Discos (WIN / FLP)\nCargar una imagen (QXL.WIN, .img)\nExpulsar\n",
-    "Discos (WIN / FLP)\nCarregar uma imagem (QXL.WIN, .img)\nEjetar\n"
+    "Disks (WIN / FLP)\nLoad an image\nEject\n",
+    "Discos (WIN / FLP)\nCargar una imagen\nExpulsar\n",
+    "Discos (WIN / FLP)\nCarregar uma imagem\nEjetar\n"
 };
 static const char *MENU_MACHINE[NLANGS] = {
     "Machine\nRAM\t>\nSystem ROM\t>\nStart-up\t>\nAuto-boot\t>\n",
@@ -170,7 +170,7 @@ static const char *OSD_HELP[NLANGS] = {
     " Backspace   CTRL+LEFT (delete)\n"
     " Delete      CTRL+RIGHT\n"
     " Home / End  ALT+LEFT / ALT+RIGHT\n"
-    " ` ~         the QL's \x9c key\n",
+    " ` ~         the QL's pound key\n",
     " F1-F5       F1-F5 del QL\n"
     " F6 / F7     cartucho de mdv1_ / mdv2_\n"
     " F8          imagen de disco WIN / FLP\n"
@@ -183,7 +183,7 @@ static const char *OSD_HELP[NLANGS] = {
     " Retroceso   CTRL+IZQUIERDA (borrar)\n"
     " Supr        CTRL+DERECHA\n"
     " Inicio/Fin  ALT+IZQUIERDA / DERECHA\n"
-    " ` ~         la tecla \x9c del QL\n",
+    " ` ~         la tecla de la libra del QL\n",
     " F1-F5       F1-F5 do QL\n"
     " F6 / F7     cartucho do mdv1_ / mdv2_\n"
     " F8          imagem de disco WIN / FLP\n"
@@ -196,7 +196,7 @@ static const char *OSD_HELP[NLANGS] = {
     " Backspace   CTRL+ESQUERDA (apagar)\n"
     " Delete      CTRL+DIREITA\n"
     " Home / End  ALT+ESQUERDA / DIREITA\n"
-    " ` ~         a tecla \x9c do QL\n"
+    " ` ~         a tecla da libra do QL\n"
 };
 
 // ---------------------------------------------------------------------------

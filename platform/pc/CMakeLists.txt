@@ -50,7 +50,8 @@ endif()
 target_include_directories(esp32-ql PRIVATE ${CMAKE_CURRENT_LIST_DIR}/shim ${ROOT}/include ${ROOT}/src
                            ${CORE} ${CORE}/m68k ${CORE}/mcs48)
 target_compile_definitions(esp32-ql PRIVATE M68K_FLASH_TABLES $<$<BOOL:${QL_ROMS_DIR}>:QL_BUILTIN_ROMS=1>)
-target_compile_options(esp32-ql PRIVATE -include ${CMAKE_CURRENT_LIST_DIR}/pc_compat.h -O2 -w)
+# (-funsigned-char: char as on the ESP32 and ARM; the OSD's fonts index by it)
+target_compile_options(esp32-ql PRIVATE -include ${CMAKE_CURRENT_LIST_DIR}/pc_compat.h -O2 -w -funsigned-char)
 
 if(WIN32 AND SDL2_PREFIX)
     target_include_directories(esp32-ql PRIVATE ${SDL2_PREFIX}/include/SDL2)
