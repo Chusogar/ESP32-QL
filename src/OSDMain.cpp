@@ -1668,8 +1668,29 @@ void OSD::AboutDlg() {
 
 void OSD::romsMissing() {
 
+    // (the OSD's window, as Help's: the message has several lines, which a
+    // message box's one line cut)
     VIDEO::OSD = 1;
-    msgDialog(OSD_ROMS_MISSING_TITLE[Config::lang], string(OSD_ROMS_MISSING[Config::lang]) + "\n\n" + QLroms::error(), MSGDIALOG_CUSTOM, " OK \n");
+    drawOSD(false);
+    osdAt(2, 0);
+    VIDEO::vga.setTextColor(zxColor(7, 1), zxColor(1, 0));
+    string text = string(" ") + OSD_ROMS_MISSING_TITLE[Config::lang] + "\n\n";
+    string msg = OSD_ROMS_MISSING[Config::lang];
+    for (size_t a = 0; a < msg.size();) {
+        const size_t b = msg.find('\n', a);
+        text += " " + msg.substr(a, b == string::npos ? string::npos : b - a) + "\n";
+        if (b == string::npos) break;
+        a = b + 1;
+    }
+    text += "\n " + QLroms::error() + "\n\n " + OSD_ANYKEY[Config::lang] + "\n";
+    VIDEO::vga.print(text.c_str());
+    fabgl::VirtualKeyItem k;
+    for (;;) {
+        if (QLemu::readKbd(&k) && k.down) break;
+        vTaskDelay(20 / portTICK_PERIOD_MS);
+    }
+    click();
     VIDEO::OSD = 0;
+    VIDEO::full_redraw = true;
 
 }
