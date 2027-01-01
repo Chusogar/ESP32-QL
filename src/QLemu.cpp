@@ -34,6 +34,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "pwm_audio.h"
 
 #include "QLemu.h"
+#include <algorithm>
 #include "QLroms.h"
 #include "ESPConfig.h"
 #include "FileUtils.h"
@@ -158,6 +159,17 @@ bool QLemu::reloadROMs() {
 void QLemu::setup() {
 
     Config::load();
+
+    // the file dialogs' last folders (as ESPectrum's start-up)
+    auto restore_dir = [](string &path, const string &saved, uint8_t ftype) {
+        path = saved.size() && saved[0] == '/' && saved.back() == '/' ? saved : "/";
+        const int lev = path != "/" ? (int)count(path.begin(), path.end(), '/') - 1 : 0;
+        FileUtils::fileTypes[ftype].dirLevel = lev;
+        for (int i = 0; i <= lev; i++) FileUtils::fileTypes[ftype].begin_row[i] = FileUtils::fileTypes[ftype].focus[i] = 2;
+    };
+    restore_dir(FileUtils::MDV_Path, Config::MDV_Path, DISK_MDVFILE);
+    restore_dir(FileUtils::DSK_Path, Config::DSK_Path, DISK_DSKFILE);
+    restore_dir(FileUtils::ROM_Path, Config::ROM_Path, DISK_ROMFILE);
 
     esp_chip_info_t chip_info;
     esp_chip_info(&chip_info);

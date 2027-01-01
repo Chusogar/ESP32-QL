@@ -113,6 +113,17 @@ void FileUtils::initFileSystem() {
 
 }
 
+#ifdef QL_PC
+// the PC port: the SD card is the folder "sd" by the program
+bool FileUtils::mountSDCard(int PIN_MISO, int PIN_MOSI, int PIN_CLK, int PIN_CS) {
+    mkdir(MOUNT_POINT_SD, 0775);
+    DIR *d = opendir(MOUNT_POINT_SD);
+    if (!d) return false;
+    closedir(d);
+    return true;
+}
+void FileUtils::unmountSDCard() { SDReady = false; }
+#else
 bool FileUtils::mountSDCard(int PIN_MISO, int PIN_MOSI, int PIN_CLK, int PIN_CS) {
 
     // Init SD Card
@@ -195,10 +206,11 @@ void FileUtils::unmountSDCard() {
 
     SDReady = false;
 }
+#endif
 
 bool FileUtils::isMountedSDCard() {
     // Dirty SDCard mount detection
-    DIR* dir = opendir("/sd");
+    DIR* dir = opendir(MOUNT_POINT_SD);
     if ( !dir ) return false;
     struct dirent* de = readdir(dir);
     if ( !de && ( errno == EIO || errno == EBADF ) ) {

@@ -196,7 +196,11 @@ void OSD::drawOSD(bool bottom_info) {
     osdAt(osdMaxRows() - 1, 0);
     if (bottom_info) {
         string bottom_line;
+#ifdef QL_PC
+        bottom_line = " PC port: window 1024x768 (QL 512x256)  ESP32-QL ";
+#else
         bottom_line = " Video: VGA 1024x768 60 Hz (QL 512x256)  ESP32-QL ";
+#endif
         VIDEO::vga.print(bottom_line.append(EMU_VERSION).c_str());
     } else VIDEO::vga.print(OSD_BOTTOM);
     osdHome();
@@ -1252,15 +1256,18 @@ static string mdv_label(int drive)
 }
 
 // A file from the SD card (the file dialog of its type): its full path, "" if none
-static string pickFile(uint8_t ftype, string &path, const char *title, const char *cfgkey)
+// (the folder is remembered: path is FileUtils' and cfgpath Config's copy)
+static string pickFile(uint8_t ftype, string &path, string &cfgpath, const char *title, const char *cfgkey)
 {
     if (!FileUtils::isSDReady()) {
         OSD::osdCenteredMsg(OSD_NOSD[Config::lang], LEVEL_WARN, 1500);
         return "";
     }
+    // the dialog's answer: "R" + name (Enter) or "S" + name (Shift+Enter), "" if none
     string f = OSD::fileDialog(path, title, ftype, 50, 18, FILEDIALOG_RENAME | FILEDIALOG_DELETE | FILEDIALOG_MKDIR);
+    cfgpath = path;
     Config::save(cfgkey);
-    if (f == "" || f[0] != 'S') return "";
+    if (f.size() < 2 || (f[0] != 'R' && f[0] != 'S')) return "";
     return FileUtils::MountPoint + path + f.substr(1);
 }
 
@@ -1299,8 +1306,7 @@ static void menuMicrodrives()
         const unsigned short a = OSD::menuRun(drive ? MENU_MDV_ACT2[Config::lang] : MENU_MDV_ACT1[Config::lang]);
         const bool eject = drive ? a == 2 : a == 3;
         if (a && !eject) {
-            const string file = pickFile(DISK_MDVFILE, FileUtils::MDV_Path, MENU_MDV_SEL[Config::lang], "MDV_Path");
-            Config::MDV_Path = FileUtils::MDV_Path;
+            const string file = pickFile(DISK_MDVFILE, FileUtils::MDV_Path, Config::MDV_Path, MENU_MDV_SEL[Config::lang], "MDV_Path");
             if (file != "") {
                 const bool boot = drive == 0 && a == 2;
                 if (QLemu::insertMDV(drive, file, boot)) {
@@ -1329,8 +1335,7 @@ static bool menuDisk()
     if (QLemu::diskName() != "") m.replace(m.find('\n'), 1, "  [" + QLemu::diskName() + "]\n");
     const unsigned short a = OSD::menuRun(m);
     if (a == 1) {
-        const string file = pickFile(DISK_DSKFILE, FileUtils::DSK_Path, MENU_DSK_SEL[Config::lang], "DSK_Path");
-        Config::DSK_Path = FileUtils::DSK_Path;
+        const string file = pickFile(DISK_DSKFILE, FileUtils::DSK_Path, Config::DSK_Path, MENU_DSK_SEL[Config::lang], "DSK_Path");
         if (file == "") return false;
         if (QLemu::mountDisk(file)) {
             OSD::osdCenteredMsg(OSD_DSK_IN[Config::lang], LEVEL_INFO, 1000);
@@ -1369,8 +1374,7 @@ static bool menuMachine()
             if (t == "A") want = "Auto";
             else if (t == "F") {
                 OSD::menu_level = 3;
-                const string file = pickFile(DISK_ROMFILE, FileUtils::ROM_Path, MENU_ROM_SEL[Config::lang], "ROM_Path");
-                Config::ROM_Path = FileUtils::ROM_Path;
+                const string file = pickFile(DISK_ROMFILE, FileUtils::ROM_Path, Config::ROM_Path, MENU_ROM_SEL[Config::lang], "ROM_Path");
                 if (file != "") want = file;
             }
             if (want != "") {
@@ -1538,8 +1542,7 @@ void OSD::do_OSD(fabgl::VirtualKey KeytoESP, bool CTRL, bool SHIFT) {
         const int drive = KeytoESP == fabgl::VK_F7;
         menu_level = 0;
         menu_saverect = false;
-        const string file = pickFile(DISK_MDVFILE, FileUtils::MDV_Path, MENU_MDV_SEL[Config::lang], "MDV_Path");
-        Config::MDV_Path = FileUtils::MDV_Path;
+        const string file = pickFile(DISK_MDVFILE, FileUtils::MDV_Path, Config::MDV_Path, MENU_MDV_SEL[Config::lang], "MDV_Path");
         if (file != "") {
             if (QLemu::insertMDV(drive, file, false)) {
                 (drive ? Config::mdv2 : Config::mdv1) = file;
@@ -1552,8 +1555,7 @@ void OSD::do_OSD(fabgl::VirtualKey KeytoESP, bool CTRL, bool SHIFT) {
 
         menu_level = 0;
         menu_saverect = false;
-        const string file = pickFile(DISK_DSKFILE, FileUtils::DSK_Path, MENU_DSK_SEL[Config::lang], "DSK_Path");
-        Config::DSK_Path = FileUtils::DSK_Path;
+        const string file = pickFile(DISK_DSKFILE, FileUtils::DSK_Path, Config::DSK_Path, MENU_DSK_SEL[Config::lang], "DSK_Path");
         if (file != "") {
             if (QLemu::mountDisk(file)) osdCenteredMsg(OSD_DSK_IN[Config::lang], LEVEL_INFO, 800);
             else osdCenteredMsg(OSD_DSK_BAD[Config::lang], LEVEL_WARN, 2000);
@@ -1620,7 +1622,11 @@ void OSD::AboutDlg() {
     VIDEO::vga.setTextColor(zxColor(7, 1), zxColor(1, 0));
     VIDEO::vga.print(
         " ESP32-QL " EMU_VERSION "\n"
+#ifdef QL_PC
+        " A Sinclair QL emulator: the ESP32's, on the PC (SDL2)\n\n"
+#else
         " A Sinclair QL emulator for the ESP32 (TTGO VGA32)\n\n"
+#endif
         " The QL's hardware (68008, 8049 IPC, ZX8301, ZX8302,\n"
         " microdrives, WIN / FLP devices) from cMESYS\n"
         "   github.com/Chusogar/cMESYS\n\n"
@@ -1631,7 +1637,11 @@ void OSD::AboutDlg() {
         " ESP32Lib (VGA) (c) bitluni, CC BY-SA 4.0\n"
         " Musashi 68000 core (c) Karl Stenerud\n"
         " pwm_audio (c) Espressif, Apache 2.0\n"
-        " miniz (c) Rich Geldreich, MIT\n\n"
+        " miniz (c) Rich Geldreich, MIT\n"
+#ifdef QL_PC
+        " SDL2 (c) Sam Lantinga, zlib\n"
+#endif
+        "\n"
         " GNU General Public License v3 or later\n\n"
         " Any key: back\n");
     fabgl::VirtualKeyItem k;

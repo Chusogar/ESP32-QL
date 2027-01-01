@@ -105,6 +105,38 @@ how far it got.
 The VGA mode is 1024x768 at 60 Hz, each QL pixel two dots wide and three
 lines high (or two lines and a black one with scanlines on).
 
+## The PC port (Windows, Linux)
+
+`platform/pc` builds the same emulator (the same sources: the QL's core,
+ESPectrum's OSD, menus, file browser and settings) for the PC, on SDL2. The
+ESP32's parts are replaced: a window instead of the VGA (1024x768, each QL
+pixel 2x3, scanlines too), the PC's sound instead of the PWM, the PC's
+keyboard instead of the PS/2 one, the folder `sd` next to the program instead
+of the SD card, and `esp32-ql.ini` instead of the NVS.
+
+- **Windows**: `esp32-ql.exe`, one file (SDL2 linked in). Put the ROMs in
+  `sd\ql\` (or build them in), the cartridges and disk images anywhere in
+  `sd\`.
+- Alt+Enter: full screen. Ctrl+F12 restarts the program. The other keys are
+  the ESP32's.
+
+Building:
+
+```
+# Windows, cross-compiled with MinGW-w64 (or natively with MSYS2's MinGW-w64)
+cmake -S platform/pc -B build-win -DCMAKE_TOOLCHAIN_FILE=platform/pc/mingw-w64.cmake \
+      -DSDL2_PREFIX=<SDL2-devel-2.30.x-mingw>/x86_64-w64-mingw32 [-DQL_ROMS_DIR=<dir>]
+cmake --build build-win
+
+# Linux (libsdl2-dev)
+cmake -S platform/pc -B build-pc [-DQL_ROMS_DIR=<dir>]
+cmake --build build-pc
+```
+
+For tests: `--key <seconds> <key>` presses a key (SDL's names: `F12`,
+`Return`, `A`, `Shift+-`...) and `--screenshot <file.bmp> <seconds>` saves
+the picture and ends the program.
+
 ## Credits
 
 - **ESPectrum**: Víctor Iborra [Eremus] and David Crespo [dcrespo3d], GPL v3 —
@@ -114,6 +146,7 @@ lines high (or two lines and a black one with scanlines on).
 - **ESP32Lib**: bitluni, CC BY-SA 4.0 — the VGA output
 - **pwm_audio**: Espressif Systems, Apache 2.0 — the audio output
 - **miniz**: Rich Geldreich, MIT — the ROM zip's inflater
+- **SDL2**: Sam Lantinga, zlib — the PC port's window, sound and keyboard
 - **Musashi**: Karl Stenerud — the 68000 core
 - **cMESYS**: the QL's hardware emulation (IPC, ZX8301, ZX8302,
   microdrives, WIN / FLP)
