@@ -1,8 +1,9 @@
 /*
 ESP32-QL, the RP2350 port: the picture on the DVI (mini HDMI) port, core 1.
 
-libdvi (PicoDVI's, PIO + DMA) sends 640x480 at 57 Hz (clk_sys 240 MHz: the
-bit clock); this core encodes its lines. The framebuffer is the ESP32's
+libdvi (PicoDVI's, PIO + DMA) sends 640x480 at 60 Hz (clk_sys 252 MHz: the
+bit clock; 57 Hz at 240 MHz with the keyboard on PIO-USB); this core encodes
+its lines. The framebuffer is the ESP32's
 (512x256, a byte a pixel: R2 G2 B2 and the VGA's sync bits, in the DMA's byte
 order), each line centred (64 black pixels each side) and its 256 lines
 stretched to 480.
@@ -100,7 +101,7 @@ static void __not_in_flash_func(core1_main)()
 // (core 0, at start-up: clk_sys is already 240 MHz)
 extern "C" void rp_dvi_start(void)
 {
-    dvi0.timing = &dvi_timing_640x480p_57hz_240mhz;
+    dvi0.timing = &QL_DVI_TIMING;
     dvi0.ser_cfg.pio = pio0;
     dvi0.ser_cfg.sm_tmds[0] = 0;
     dvi0.ser_cfg.sm_tmds[1] = 1;

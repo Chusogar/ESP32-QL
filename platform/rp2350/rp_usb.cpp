@@ -1,7 +1,11 @@
 /*
-ESP32-QL, the RP2350 port: the USB keyboard on the PIO-USB port (TinyUSB's
-host, Pico-PIO-USB). Its boot reports become key presses and releases by
-HID usage (pc_keyboard.cpp turns them into FabGL's virtual keys, as the PC
+ESP32-QL, the RP2350 port: the USB keyboard, on the RP2350's own USB port
+(the board's native USB-C, as pico-zxspectrum does), or with QL_USB_PIO on
+the PIO-USB port (Pico-PIO-USB). TinyUSB's host. Keyboards with the boot
+protocol send boot reports; the others (HID protocol "none") have their
+report descriptor read for the keyboard's report ID, which is then taken
+off their reports, whose layout is the boot report's in practice. The
+reports become key presses and releases by HID usage (pc_keyboard.cpp turns them into FabGL's virtual keys, as the PC
 port does with SDL's scancodes, which are the same numbers). The OSD's
 menus get the keys' repeats (the QL repeats its keys itself).
 
@@ -11,7 +15,9 @@ Foundation, either version 3 of the License, or (at your option) any later
 version.
 */
 #include "tusb.h"
+#ifdef QL_USB_PIO
 #include "pio_usb.h"
+#endif
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
 
@@ -32,14 +38,17 @@ static uint64_t rep_at = 0;
 
 extern "C" void rp_usb_init(void)
 {
+#ifdef QL_USB_PIO
     pio_usb_configuration_t cfg = PIO_USB_DEFAULT_CONFIG;
     cfg.pin_dp = QL_USB_PIN_DP;
     cfg.pio_tx_num = 1;
     cfg.pio_rx_num = 1;
     cfg.tx_ch = 11;                 // (a DMA channel the DVI and the sound do not claim)
     tuh_configure(BOARD_TUH_RHPORT, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, &cfg);
+#endif
     tuh_init(BOARD_TUH_RHPORT);
     started = true;
+    printf("USB host on root port %d\n", BOARD_TUH_RHPORT);
 }
 
 static bool shift_down() { return (prev_mod & 0x22) != 0; }
@@ -66,19 +75,49 @@ extern "C" void rp_usb_poll(void)
 // ---------------------------------------------------------------------------
 // TinyUSB's HID host callbacks
 // ---------------------------------------------------------------------------
+// a keyboard interface without the boot protocol: its report ID (-1: not a keyboard)
+#define MAX_ITF 8
+static struct { uint8_t addr, inst; int16_t report_id; } itfs[MAX_ITF];
+
+static int kbd_report_id(uint8_t addr, uint8_t inst)
+{
+    for (auto &i : itfs) if (i.addr == addr && i.inst == inst) return i.report_id;
+    return -1;
+}
+
 extern "C" void tuh_hid_mount_cb(uint8_t addr, uint8_t inst, uint8_t const *desc, uint16_t len)
 {
-    (void)desc; (void)len;
-    if (tuh_hid_interface_protocol(addr, inst) == HID_ITF_PROTOCOL_KEYBOARD) {
+    const uint8_t proto = tuh_hid_interface_protocol(addr, inst);
+    printf("USB HID %u/%u: protocol %u\n", addr, inst, proto);
+    if (proto == HID_ITF_PROTOCOL_KEYBOARD) {
         kbd_addr = addr;
         kbd_inst = inst;
-        printf("USB keyboard at %u\n", addr);
+        printf("USB keyboard (boot protocol) at %u/%u\n", addr, inst);
+    } else if (proto == HID_ITF_PROTOCOL_NONE) {
+        tuh_hid_report_info_t info[4];
+        const uint8_t n = tuh_hid_parse_report_descriptor(info, 4, desc, len);
+        for (uint8_t r = 0; r < n; r++) {
+            if (info[r].usage_page == HID_USAGE_PAGE_DESKTOP && info[r].usage == HID_USAGE_DESKTOP_KEYBOARD) {
+                for (auto &i : itfs)
+                    if (i.addr == 0) {
+                        i.addr = addr;
+                        i.inst = inst;
+                        i.report_id = (n > 1 || info[r].report_id) ? info[r].report_id : 0;
+                        break;
+                    }
+                kbd_addr = addr;
+                kbd_inst = inst;
+                printf("USB keyboard (report ID %u) at %u/%u\n", info[r].report_id, addr, inst);
+                break;
+            }
+        }
     }
     tuh_hid_receive_report(addr, inst);
 }
 
 extern "C" void tuh_hid_umount_cb(uint8_t addr, uint8_t inst)
 {
+    for (auto &i : itfs) if (i.addr == addr && i.inst == inst) i.addr = 0;
     if (addr == kbd_addr && inst == kbd_inst) {
         // its keys up
         for (int i = 0; i < 8; i++) if (prev_mod & (1 << i)) { prev_mod &= ~(1 << i); key(0xe0 + i, false); }
@@ -91,8 +130,17 @@ extern "C" void tuh_hid_umount_cb(uint8_t addr, uint8_t inst)
 
 extern "C" void tuh_hid_report_received_cb(uint8_t addr, uint8_t inst, uint8_t const *report, uint16_t len)
 {
-    if (tuh_hid_interface_protocol(addr, inst) == HID_ITF_PROTOCOL_KEYBOARD && len >= 8) {
-        const hid_keyboard_report_t *r = (const hid_keyboard_report_t *)report;
+    // the keyboard's report: a boot report, or (no boot protocol) one after its report ID
+    bool is_kbd = tuh_hid_interface_protocol(addr, inst) == HID_ITF_PROTOCOL_KEYBOARD;
+    if (!is_kbd) {
+        const int id = kbd_report_id(addr, inst);
+        if (id == 0) is_kbd = true;
+        else if (id > 0 && len >= 1 && report[0] == id) { is_kbd = true; report++; len--; }
+    }
+    hid_keyboard_report_t kr = {0, 0, {0}};
+    if (is_kbd && len >= 3) {
+        memcpy(&kr, report, len < sizeof kr ? len : sizeof kr);
+        const hid_keyboard_report_t *r = &kr;
         // the modifiers (their usages 0xe0-0xe7)
         for (int i = 0; i < 8; i++) {
             const uint8_t bit = 1 << i;

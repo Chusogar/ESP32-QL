@@ -38,7 +38,7 @@ pico_board_cmake_set_default(PICO_FLASH_SIZE_BYTES, (16 * 1024 * 1024))
 #define QL_DVI_PIN_D2   32
 #define QL_DVI_PIN_CLK  38
 
-// the PIO-USB port (host, the keyboard): D+ 28, D- 29
+// the PIO-USB port (the keyboard with QL_USB_PIO; else the native USB-C): D+ 28, D- 29
 #define QL_USB_PIN_DP   28
 
 // the microSD (SPI1)
