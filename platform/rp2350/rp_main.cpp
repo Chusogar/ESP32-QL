@@ -32,16 +32,22 @@ static void __attribute__((noreturn, noinline)) run_on_stack(void (*fn)(void), v
 extern "C" void rp_usb_init(void);
 extern "C" void rp_dvi_start(void);
 
+extern "C" {
+#include "dvi.h"
+#include "dvi_timing.h"
+}
+
 int main()
 {
-    // clk_sys 240 MHz: the DVI's bit clock (640x480), and what PIO-USB wants
+    // clk_sys is the DVI's bit clock: 252 MHz, 640x480 at 60 Hz; with the
+    // keyboard on PIO-USB 240 MHz (what it wants), 640x480 at 57 Hz
     vreg_set_voltage(VREG_VOLTAGE_1_20);
     sleep_ms(10);
-    set_sys_clock_khz(240000, true);
+    set_sys_clock_khz(QL_DVI_TIMING.bit_clk_khz, true);
     stdio_init_all();
     printf("\nESP32-QL on the RP2350 (clk_sys %lu Hz)\n", (unsigned long)clock_get_hz(clk_sys));
 
-    rp_usb_init();          // (before core 1 starts: its alarm pool's set-up syncs the cores)
+    rp_usb_init();          // (before core 1 starts: PIO-USB's alarm pool's set-up syncs the cores)
     rp_dvi_start();
 
     run_on_stack(app_main, emu_stack + EMU_STACK_BYTES / 8);

@@ -166,23 +166,24 @@ the picture and ends the program.
 
 | | |
 | --- | --- |
-| Picture | the mini HDMI (DVI) port: 640x480 at 57 Hz, the QL's 512x256 centred and stretched to 480 lines. PicoDVI's libdvi on PIO (the port is on GPIO 32-39, out of the HSTX's reach), its TMDS encoded on core 1 with balanced symbols (one table lookup a pixel) |
-| Keyboard | a USB keyboard on the PIO-USB port (TinyUSB's host, Pico-PIO-USB, GPIO 28/29), through a USB-C OTG adapter; the board powered from its other USB-C port |
+| Picture | the mini HDMI (DVI) port: 640x480 at 60 Hz, the QL's 512x256 centred and stretched to 480 lines. PicoDVI's libdvi on PIO (the port is on GPIO 32-39, out of the HSTX's reach), its TMDS encoded on core 1 by the RP2350's own encoder (in the SIO; each 2-bit channel at most 0xc0, 75 % brightness) |
+| Keyboard | a USB keyboard on the board's native USB-C port (the RP2350's own USB, as a host: TinyUSB), through a USB-C OTG adapter; the board powered from its other USB-C port. Boot-protocol keyboards and those whose reports carry an ID. (`-DQL_USB_PIO=ON`: on the PIO-USB port instead, GPIO 28/29, with Pico-PIO-USB, at 57 Hz) |
 | SD card | the microSD slot (SPI1: SCK 30, MOSI 31, MISO 40, CS 43), FatFs, the same folders as the ESP32's; the settings in `/ql/esp32-ql.ini` |
 | Sound | PWM on GPIO 20 (the 40-pin header): an RC filter (1 kΩ, 10 nF) and an amplifier |
 | RAM | 128 KB (no PSRAM: no expansion) |
 | Microdrives | read from the card a sector at a time (no room for a 171 KB image) |
 
-clk_sys is 240 MHz: the DVI's bit clock, and what PIO-USB needs. Core 0 runs
+clk_sys is 252 MHz: the DVI's bit clock (240 MHz with PIO-USB, which needs
+it). Core 0 runs
 the emulator (on its own 32 KB stack) and the USB, core 1 only the picture,
 from RAM.
 
-Building (pico-sdk 2.1 or later, Pico-PIO-USB 0.6.1):
+Building (pico-sdk 2.1 or later):
 
 ```
-cmake -S platform/rp2350 -B build-rp2350 -DPICO_SDK_PATH=<pico-sdk> \
-      -DPICO_PIO_USB_PATH=<Pico-PIO-USB> [-DQL_ROMS_DIR=<dir>]
+cmake -S platform/rp2350 -B build-rp2350 -DPICO_SDK_PATH=<pico-sdk> [-DQL_ROMS_DIR=<dir>]
 cmake --build build-rp2350
+# the keyboard on the PIO-USB port: -DQL_USB_PIO=ON -DPICO_PIO_USB_PATH=<Pico-PIO-USB 0.6.1>
 ```
 
 To flash `esp32-ql.uf2`: hold BOOT, connect the board's native USB-C port
